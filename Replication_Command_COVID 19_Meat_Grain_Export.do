@@ -49,7 +49,7 @@ replace aged_65_olderUSA = 0 if aged_65_olderUSA ==.
 replace aged_65_olderOthers = 0 if aged_65_olderOthers ==.
 
 gen new_deathsUSA_wo_65olderUSA = new_deathsUSA * (1 - (aged_65_olderUSA/100))
-gen new_deathsOthers_wo_65Others = new_deathsOthers- (1-(aged_65_olderOthers/100))
+gen new_deathsOthers_wo_65Others = new_deathsOthers* (1-(aged_65_olderOthers/100))
 
 gen year =Year
 
@@ -78,10 +78,8 @@ gen COVID_new_deathsOthers_wo_65_j = asinh(new_deathsOthers_wo_65Others)
 gen COVID_new_deathsOthers_wo_65_jCF = asinh(new_deathsOthers_wo_65Others*0.05)
 gen COVID_new_vaccinations_USA_C2    = 0                               
 gen COVID_new_vaccinations_j_C2     = 0
-gen COVID_new_vaccinations_USA_CF = asinh(COVID_new_vaccinations_USA*2)
-gen COVID_new_vaccinations_j_CF = asinh(COVID_new_vaccinations_j*2)
-gen COVID_new_deathsUSA_wo_65USAC1 = asinh(new_deathsUSA_wo_65olderUSA*0.5)
-gen COVID_new_deathsOthers_wo_65_jC1 = asinh(new_deathsOthers_wo_65Others*0.5)
+gen COVID_new_vaccinations_USA_CF = asinh(new_vaccinationsUSA*2)
+gen COVID_new_vaccinations_j_CF = asinh(new_vaccinationsOthers*2)
 
 
 //gen fixed effects
@@ -108,6 +106,10 @@ egen j_k_FE = group(country product)
 //regression
 
 ppmlhdfe ExportValue COVID_new_deathsUSA_wo_65USA COVID_new_deathsOthers_wo_65_j COVID_new_vaccinations_USA COVID_new_vaccinations_j, a(j_k_y j_k month_FE k_y) vce(cluster country)
+
+ppmlhdfe ExportValue COVID_new_deathsUSA_wo_65USA COVID_new_deathsOthers_wo_65_j COVID_new_vaccinations_USA COVID_new_vaccinations_j COVID_gdp_per_capita_j, a(month_FE k_y) vce(cluster country)
+
+ppmlhdfe ExportValue COVID_stringency_index_USA COVID_stringency_index_j, a(j_k_y j_k month_FE k_y) vce(cluster country)
 
 summarize ExportValue
 
@@ -244,7 +246,7 @@ preserve
 // ==========================================================
     graph bar diff1 diff2 diff3, ///
         over(plotord, sort(1) descending label(angle(45) labsize(vsmall))) ///
-        title("Top 10 Export Destinations by Grain Volume Gains (August 2021)", size(medium)) ///
+        title("Top 10 Export Destinations by Wheat Volume Gains (August 2021)", size(medium)) ///
         ytitle("Change in Exports (Thousands of Dollars)") ///
         bargap(15) ///
         bar(1, color(navy) lcolor(black) lwidth(thin)) ///         // Scenario 1: Navy
@@ -275,3 +277,77 @@ ppmlhdfe ExportValue COVID_new_deathsUSA_wo_65USA COVID_new_deathsOthers_wo_65_j
 
 
 
+************************************************************
+* 0) (Optional) Set a project folder so you don't repeat paths
+************************************************************
+cd "/Users/dipanwitabarai/Google Drive/WSU/Research/Poultry_Trade/Final_code_Data"
+
+************************************************************
+* 1) Beef
+************************************************************
+import excel "Beef/Export_Beef_COVID_j_US_unique.xlsx", sheet("Sheet1") firstrow clear
+gen str10 commodity = "beef"
+save "Beef/beef_unique.dta", replace
+
+************************************************************
+* 2) Pork
+************************************************************
+import excel "Pork/Export_Pork_COVID_j_US_unique.xlsx", sheet("Sheet1") firstrow clear
+gen str10 commodity = "pork"
+save "Pork/pork_unique.dta", replace
+
+************************************************************
+* 3) Poultry
+************************************************************
+import excel "Poultry/Export_poultry_COVID_j_US_unique.xlsx", sheet("Sheet1") firstrow clear
+gen str10 commodity = "poultry"
+save "Poultry/poultry_unique.dta", replace
+
+************************************************************
+* 4) Append into one combined dataset
+************************************************************
+use "Beef/beef_unique.dta", clear
+append using "Pork/pork_unique.dta"
+append using "Poultry/poultry_unique.dta"
+
+* Quick checks
+tab commodity
+describe
+save "combined_beef_pork_poultry.dta", replace
+
+* Set base folder (optional but recommended)
+cd "/Users/dipanwitabarai/Google Drive/WSU/Research/Poultry_Trade/Final_code_Data"
+
+************************************************
+* Soybean
+************************************************
+import excel "Soybean/Export_Soybean_COVID_j_US_unique.xlsx", sheet("Sheet1") firstrow clear
+gen str10 commodity = "soybean"
+save "Soybean/soybean_unique.dta", replace
+
+************************************************
+* Corn
+************************************************
+import excel "Corn/Export_Corn_COVID_j_US_unique.xlsx", sheet("Sheet1") firstrow clear
+gen str10 commodity = "corn"
+save "Corn/corn_unique.dta", replace
+
+************************************************
+* Wheat
+************************************************
+import excel "Wheat/Export_Wheat_COVID_j_US_unique.xlsx", sheet("Sheet1") firstrow clear
+gen str10 commodity = "wheat"
+save "Wheat/wheat_unique.dta", replace
+
+use "Soybean/soybean_unique.dta", clear
+append using "Corn/corn_unique.dta"
+append using "Wheat/wheat_unique.dta"
+
+tab commodity
+save "combined_soy_corn_wheat.dta", replace
+
+//Robustness: S5 and S6
+
+ppmlhdfe ExportValue COVID_new_deathsUSA_wo_65USA COVID_new_deathsOthers_wo_65_j COVID_new_vaccinations_USA COVID_new_vaccinations_j COVID_gdp_per_capita_j, a(month_FE k_y) vce(cluster country)
+
+ppmlhdfe ExportValue COVID_stringency_index_USA COVID_stringency_index_j, a(j_k_y j_k month_FE k_y) vce(cluster country)
